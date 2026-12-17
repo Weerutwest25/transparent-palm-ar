@@ -34,7 +34,11 @@ window.addEventListener('message',e=>{
  if(e.data.type==='failed')$('arFeedback').textContent='ส่งไม่สำเร็จ ตรวจสอบแท็บบทเรียนแล้วลองส่งอีกครั้ง';
 });
 if(opener&&session)opener.postMessage({type:'ready',session},'*');
-function saveAR(){if(!opener||opener.closed){$('arFeedback').textContent='แท็บบทเรียนปิดไปแล้ว ยังไม่ได้บันทึกคะแนน';return}
+if(!session){
+$('play').hidden=false;$('info').textContent='โหมดฝึกซ้อม • ไม่บันทึกคะแนนลงชีท หากต้องการส่งคะแนนให้เริ่มจากหน้าบทเรียน';
+deck=['เปิดบัญชีเงินห้องให้เพื่อนตรวจสอบ','แอบเติมคะแนนให้เพื่อนสนิท','นับคะแนนเลือกตั้งต่อหน้าผู้สมัคร','ใช้เงินส่วนรวมโดยไม่แจ้ง','ประกาศเกณฑ์ตัดสินก่อนการแข่งขัน','ปิดบังใบเสร็จค่ากิจกรรม','คืนเงินทอนพร้อมหลักฐาน','บันทึกเวลาทำงานเกินจริง','ชี้แจงที่มาของงบประมาณ','เปลี่ยนผลโหวตโดยไม่แจ้ง'].map((text,i)=>({id:i+1,text,category:'ฝึกซ้อม',transparent:i%2===0,reason:i%2===0?'เปิดเผยและตรวจสอบได้':'ปกปิดข้อมูลหรือบิดเบือนข้อเท็จจริง'})).sort(()=>Math.random()-.5);
+}
+function saveAR(){if(!session){$('arSave').hidden=true;$('arFeedback').textContent='ฝึกซ้อมเสร็จแล้ว '+ar.score+' / 100 • ไม่ส่งคะแนน';return}if(!opener||opener.closed){$('arFeedback').textContent='แท็บบทเรียนปิดไปแล้ว ยังไม่ได้บันทึกคะแนน';return}
 $('arFeedback').textContent='กำลังรอการยืนยันจากบทเรียน หากไม่มีการตอบกลับให้กดส่งผลอีกครั้ง';
 opener.postMessage({type:'result',session,answers:ar.answers},parentOrigin)}
 window.addEventListener('pagehide',stopCamera);
@@ -54,7 +58,7 @@ function onHands(results){if(!ar.playing||ar.locked||!stream){resetHold();return
 const x=.5+(.5-palm.x)*canvas.width*scale/video.clientWidth;
 if(x<0||x>1){resetHold();return}const side=x<.43?'left':x>.57?'right':null;if(!side){resetHold();$('arStatus').textContent='เลื่อนมือไปฝั่งซ้ายหรือขวา';return}const now=performance.now();if(holdSide!==side){resetHold();holdSide=side;holdStart=now}const pct=Math.min(100,(now-holdStart)/1350*100);$(side+'Hold').style.width=pct+'%';$('arStatus').textContent='กำลังสแกน '+Math.floor(pct)+'%';if(pct>=100)arAnswer(side==='right')}
 function renderAR(){const c=ar.deck[ar.i];$('arRound').textContent='ภารกิจ '+(ar.i+1)+' / 10';$('arScore').textContent=ar.score+' / 100';$('arBar').style.width=(ar.i*10)+'%';$('arCategory').textContent=c.category;$('arQuestion').textContent=c.text;$('arFeedback').className='feedback';$('arFeedback').textContent='ทาบมือค้าง หรือกดฝั่งคำตอบ';$('arNext').hidden=true;ar.locked=false;resetHold();[...$('zones').children].forEach(b=>b.disabled=false)}
-function arAnswer(choice){const c=ar.deck[ar.i];if(!c||ar.locked||!ar.playing)return;ar.locked=true;ar.answers.push({id:c.id,choice});const good=choice===c.transparent;if(good)ar.score+=10;$('arScore').textContent=ar.score+' / 100';$('arFeedback').className='feedback '+(good?'good':'bad');$('arFeedback').textContent=(good?'✓ ถูกต้อง! ':'✕ ยังไม่ถูกต้อง — ')+c.reason;$('arNext').hidden=false;$('arNext').textContent=ar.i===9?'สรุปคะแนนและบันทึก →':'สถานการณ์ถัดไป →';resetHold();[...$('zones').children].forEach(b=>b.disabled=true)}
+function arAnswer(choice){const c=ar.deck[ar.i];if(!c||ar.locked||!ar.playing)return;ar.locked=true;ar.answers.push({id:c.id,choice});const good=choice===c.transparent;if(good)ar.score+=10;$('arScore').textContent=ar.score+' / 100';$('arFeedback').className='feedback '+(good?'good':'bad');$('arFeedback').textContent=(good?'✓ ถูกต้อง! ':'✕ ยังไม่ถูกต้อง — ')+c.reason;$('arNext').hidden=false;$('arNext').textContent=ar.i===9?'สรุปคะแนน →':'สถานการณ์ถัดไป →';resetHold();[...$('zones').children].forEach(b=>b.disabled=true)}
 function nextAR(){if(!ar.locked||!ar.playing)return;ar.i++;if(ar.i<10){renderAR();return}ar.playing=false;stopCamera();$('zones').hidden=true;$('standby').hidden=false;$('arNext').hidden=true;$('arSave').hidden=false;$('arRound').textContent='ครบ 10 / 10';$('arStatus').textContent='จบภารกิจ';$('arBar').style.width='100%';$('arCategory').textContent='ผลรวม';$('arQuestion').textContent='ภารกิจสำเร็จ! '+ar.score+' / 100';$('arFeedback').textContent='คะแนนรอบนี้ '+ar.score+' คะแนน — บันทึกผลเพื่อรับเกียรติบัตร';ar.pending=newId();saveAR();}
 </script>
 <script defer src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js"></script>
